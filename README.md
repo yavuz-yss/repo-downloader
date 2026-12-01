@@ -12,6 +12,7 @@ Archive layout matches GitHub's: `<repo>-<ref>/…`, exec bits and symlinks pres
 Enter repo URL (`https://github.com/o/r`, `o/r`, `git@github.com:o/r.git`, or `…/tree/<ref>`), optional ref, and for private repos a token.
 
 Prefill via query string: `?repo=owner/repo&ref=main` (the token is never read from the URL).
+Add `&force=1` to pack public repos in the browser too (testing aid).
 
 ### Token
 

@@ -4,8 +4,8 @@ import { buildTarGz } from './lib/tar.js';
 
 const $ = id => document.getElementById(id);
 const els = {
-  form: $('form'), url: $('url'), ref: $('ref'), token: $('token'), remember: $('remember'), force: $('force'),
-  fmtZip: $('fmt-zip'), fmtTgz: $('fmt-tgz'), go: $('go'), cancel: $('cancel'),
+  form: $('form'), url: $('url'), ref: $('ref'), token: $('token'), remember: $('remember'),
+  formatRadios: [...document.querySelectorAll('input[name=format]')], go: $('go'), cancel: $('cancel'),
   status: $('status'), phase: $('phase'), rate: $('rate'), bar: $('bar'), detail: $('detail'),
   downloads: $('downloads'), error: $('error'),
 };
@@ -30,6 +30,8 @@ els.token.addEventListener('input', () => {
 const qs = new URLSearchParams(location.search);
 if (qs.get('repo')) els.url.value = qs.get('repo');
 if (qs.get('ref')) els.ref.value = qs.get('ref');
+// Testing aid: ?force=1 packs public repos in the browser instead of using GitHub's archive link.
+const FORCE_BROWSER_PACK = qs.get('force') === '1';
 
 // ---- UI helpers ----
 function setPhase(text, value = null, max = 1) {
@@ -69,7 +71,7 @@ function resetUi() {
 function busy(on) {
   els.go.disabled = on;
   els.cancel.hidden = !on;
-  for (const el of [els.url, els.ref, els.token, els.fmtZip, els.fmtTgz, els.force]) el.disabled = on;
+  for (const el of [els.url, els.ref, els.token, ...els.formatRadios]) el.disabled = on;
 }
 
 els.cancel.addEventListener('click', () => controller?.abort());
@@ -78,8 +80,7 @@ els.form.addEventListener('submit', async ev => {
   ev.preventDefault();
   const parsed = parseRepoUrl(els.url.value);
   if (!parsed) { resetUi(); setPhase('Error', 0); showError('Invalid repository URL. Example: https://github.com/owner/repo'); return; }
-  const formats = [els.fmtZip.checked && 'zip', els.fmtTgz.checked && 'tar.gz'].filter(Boolean);
-  if (!formats.length) { resetUi(); setPhase('Error', 0); showError('Select at least one format.'); return; }
+  const format = els.formatRadios.find(r => r.checked)?.value ?? 'zip';
 
   resetUi();
   busy(true);
@@ -87,7 +88,7 @@ els.form.addEventListener('submit', async ev => {
   const client = new GitHubClient({ token: els.token.value.trim(), signal: controller.signal });
 
   try {
-    await run(client, { ...parsed, ref: els.ref.value.trim() || parsed.ref }, formats);
+    await run(client, { ...parsed, ref: els.ref.value.trim() || parsed.ref }, format);
   } catch (e) {
     if (e.name === 'AbortError') { setPhase('Cancelled', 0); }
     else { setPhase('Error', 0); showError(e instanceof GitHubError ? e.message : `Unexpected error: ${e.message}`); console.error(e); }
@@ -98,7 +99,7 @@ els.form.addEventListener('submit', async ev => {
   }
 });
 
-async function run(client, { owner, repo, ref }, formats) {
+async function run(client, { owner, repo, ref }, format) {
   setPhase('Fetching repository info…');
   const meta = await client.repo(owner, repo);
   showRate(client);
@@ -106,11 +107,11 @@ async function run(client, { owner, repo, ref }, formats) {
   const label = `${meta.full_name}@${ref}`;
 
   // Public: GitHub's own archive links — no API cost, no size limit.
-  if (!meta.private && !els.force.checked) {
+  if (!meta.private && !FORCE_BROWSER_PACK) {
     setPhase(`Public repo — GitHub archive: ${label}`, 1);
     const base = `https://github.com/${meta.full_name}/archive/${ref.split('/').map(encodeURIComponent).join('/')}`;
-    formats.forEach((f, i) => addDownload(`${base}.${f}`, `${repo}-${ref.replace(/\//g, '-')}.${f}`, 'github.com', i === 0 && formats.length === 1));
-    setDetail(formats.length > 1 ? 'Click the format you want to download.' : 'Download started.');
+    addDownload(`${base}.${format}`, `${repo}-${ref.replace(/\//g, '-')}.${format}`, 'github.com', true);
+    setDetail("Download started. If it didn't, click the button.");
     return;
   }
 
@@ -159,16 +160,13 @@ async function run(client, { owner, repo, ref }, formats) {
   }
 
   const opts = { mtime: commit.date, comment: commit.sha, globalComment: commit.sha };
-  for (const f of formats) {
-    controller.signal.throwIfAborted();
-    setPhase(`Building ${f}…`, 0, entries.length);
-    const blob = f === 'zip'
-      ? await buildZip(entries, { ...opts, onProgress: (i, n) => { if (i % 50 === 0 || i === n) els.bar.value = i; } })
-      : await buildTarGz(entries, opts);
-    const url = URL.createObjectURL(blob);
-    objectUrls.push(url);
-    addDownload(url, `${root}.${f}`, fmtBytes(blob.size), true);
-  }
+  setPhase(`Building ${format}…`, 0, entries.length);
+  const blob = format === 'zip'
+    ? await buildZip(entries, { ...opts, onProgress: (i, n) => { if (i % 50 === 0 || i === n) els.bar.value = i; } })
+    : await buildTarGz(entries, opts);
+  const url = URL.createObjectURL(blob);
+  objectUrls.push(url);
+  addDownload(url, `${root}.${format}`, fmtBytes(blob.size), true);
   setPhase(`Ready: ${label} (${commit.sha.slice(0, 7)})`, 1);
-  setDetail(`${blobs.length} file${blobs.length === 1 ? '' : 's'},${fmtBytes(totalBytes)}. If the download didn't start, click the buttons.`);
+  setDetail(`${blobs.length} file${blobs.length === 1 ? '' : 's'}, ${fmtBytes(totalBytes)}. If the download didn't start, click the button.`);
 }

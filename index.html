@@ -30,8 +30,8 @@
         </label>
         <fieldset class="formats">
           <legend>Format</legend>
-          <label class="chk"><input type="checkbox" id="fmt-zip" checked> .zip</label>
-          <label class="chk"><input type="checkbox" id="fmt-tgz" checked> .tar.gz</label>
+          <label class="chk"><input type="radio" name="format" value="zip" checked> .zip</label>
+          <label class="chk"><input type="radio" name="format" value="tar.gz"> .tar.gz</label>
         </fieldset>
       </div>
 
@@ -41,9 +41,7 @@
       </label>
 
       <div class="opts">
-        <label class="chk"><input type="checkbox" id="remember"> Remember token in this tab (sessionStorage)</label>
-        <label class="chk"><input type="checkbox" id="force"> Pack public repos in the browser too</label>
-      </div>
+        <label class="chk"><input type="checkbox" id="remember"> Remember token in this tab (sessionStorage)</label>      </div>
 
       <div class="actions">
         <button type="submit" id="go">Download</button>
