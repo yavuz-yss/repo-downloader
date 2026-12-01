@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Repo Downloader</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Repo Downloader</h1>
+      <p class="sub">Download a GitHub repository as <code>.zip</code> or <code>.tar.gz</code>. Private repos are packed entirely in your browser; your token is sent only to <code>api.github.com</code>, never to any other server.</p>
+    </header>
+
+    <form id="form" autocomplete="off">
+      <label>
+        <span>Repository URL</span>
+        <input id="url" required placeholder="https://github.com/owner/repo  ·  owner/repo  ·  git@github.com:owner/repo.git" spellcheck="false">
+      </label>
+
+      <div class="row">
+        <label>
+          <span>Branch / tag / commit <em>(empty = default branch)</em></span>
+          <input id="ref" placeholder="main" spellcheck="false">
+        </label>
+        <fieldset class="formats">
+          <legend>Format</legend>
+          <label class="chk"><input type="checkbox" id="fmt-zip" checked> .zip</label>
+          <label class="chk"><input type="checkbox" id="fmt-tgz" checked> .tar.gz</label>
+        </fieldset>
+      </div>
+
+      <label>
+        <span>GitHub token <em>(for private repos; fine-grained PAT with Contents → Read-only)</em></span>
+        <input id="token" type="password" placeholder="github_pat_…" spellcheck="false" autocomplete="off">
+      </label>
+
+      <div class="opts">
+        <label class="chk"><input type="checkbox" id="remember"> Remember token in this tab (sessionStorage)</label>
+        <label class="chk"><input type="checkbox" id="force"> Pack public repos in the browser too</label>
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="go">Download</button>
+        <button type="button" id="cancel" class="secondary" hidden>Cancel</button>
+      </div>
+    </form>
+
+    <section id="status" hidden>
+      <div class="status-line"><span id="phase"></span><span id="rate"></span></div>
+      <progress id="bar" max="1" value="0"></progress>
+      <p id="detail"></p>
+      <div id="downloads"></div>
+      <p id="error" class="error" hidden></p>
+    </section>
+
+    <details class="help">
+      <summary>How it works / limits</summary>
+      <ul>
+        <li><b>Public repo:</b> uses GitHub's own archive link (<code>github.com/…/archive/…</code>). Fast, no size limit.</li>
+        <li><b>Private repo:</b> fetches the file list via the Git Trees API, downloads each file separately, and builds the archive in the browser.</li>
+        <li>One API request per file. 5,000 requests/hour with a token. Repos with many files may hit the limit.</li>
+        <li>Git LFS files are included as pointer files. Submodules are added as empty folders (same as GitHub archives).</li>
+        <li>The whole repo is held in memory; repos larger than a few hundred MB may strain the browser.</li>
+        <li>Create a token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens</a></li>
+      </ul>
+    </details>
+  </main>
+</body>
+</html>
