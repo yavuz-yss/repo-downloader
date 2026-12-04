@@ -41,7 +41,7 @@ function setPhase(text, value = null, max = 1) {
 }
 const setDetail = t => { els.detail.textContent = t; };
 function showRate(client) {
-  if (client.rateRemaining !== null) els.rate.textContent = `API kalan: ${client.rateRemaining}`;
+  if (client.rateRemaining !== null) els.rate.textContent = `API requests left: ${client.rateRemaining}`;
 }
 function showError(msg) { els.error.textContent = msg; els.error.hidden = false; }
 function fmtBytes(n) {
